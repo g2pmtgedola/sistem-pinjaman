@@ -1,5 +1,6 @@
 ﻿/* ===== Sistem Peminjaman Peralatan – Stor Pusat Hospital Baling ===== */
-const KEY = 'hb_stor_v1';
+const KEY = 'hb_stor_v2';
+localStorage.removeItem('hb_stor_v1');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -20,22 +21,12 @@ function seed() {
     ['Nebulizer','Peralatan Perubatan',5,'Rak B4'], ['Projektor LCD','IT & Elektronik',3,'Rak C1'],
     ['Laptop','IT & Elektronik',4,'Rak C2'], ['Kerusi Lipat','Perabot',40,'Rak D1'], ['Meja Lipat','Perabot',12,'Rak D2'],
   ].map(([name,cat,total,loc], i) => ({ id:'I'+(i+1), code:'HB-'+String(i+1).padStart(3,'0'), name, cat, total, borrowed:0, damaged:0, loc, minStock:2 }));
-  const users = [
-    { id:'U1', name:'Nur Aisyah binti Ahmad', role:'peminjam', unit:'Wad Perubatan Lelaki' },
-    { id:'U2', name:'Dr. Hafiz bin Rahman', role:'peminjam', unit:'Jabatan Kecemasan' },
-    { id:'U3', name:'Encik Rosli bin Ismail', role:'stor', unit:'Stor Pusat' },
-    { id:'U4', name:'Puan Zarina binti Osman', role:'pelulus', unit:'Pentadbiran' },
-  ];
-  const db = { items, users, loans:[], logs:[] };
-  // sample loans
-  const mk = (user, item, qty, status, from, to, purpose) => ({ id:uid('L'), userId:user, itemId:item, qty, status, from, to, purpose, createdAt:new Date().toISOString(), note:'' });
-  db.loans.push(mk('U1','I1',2,'Menunggu',todayISO(),addDays(3),'Pemindahan pesakit ke wad'));
-  db.loans.push(mk('U2','I4',1,'Diluluskan',todayISO(),addDays(5),'Saringan pesakit kecemasan'));
-  const l3 = mk('U2','I8',1,'Dipinjam',addDays(-5),addDays(-1),'Taklimat CME jabatan'); db.loans.push(l3); items[7].borrowed = 1;
-  const l4 = mk('U1','I5',3,'Dipinjam',addDays(-1),addDays(4),'Pemantauan pesakit'); db.loans.push(l4); items[4].borrowed = 3;
-  items[5].damaged = 1;
-  db.logs.push({ t:new Date().toISOString(), who:'Sistem', msg:'Data demo dijana' });
-  return db;
+  return {
+    items,
+    users: [],
+    loans: [],
+    logs: [{ t:new Date().toISOString(), who:'Sistem', msg:'Sistem dimulakan' }],
+  };
 }
 let db = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
@@ -45,7 +36,7 @@ const avail = it => it.total - it.borrowed - it.damaged;
 const item = id => db.items.find(i => i.id === id) || { name:'(dipadam)', code:'-' };
 const user = id => db.users.find(u => u.id === id) || { name:'-', unit:'-' };
 const isLate = l => l.status === 'Dipinjam' && l.to < todayISO();
-const log = msg => { db.logs.unshift({ t:new Date().toISOString(), who:me.name, msg }); save(); };
+const log = (msg, who) => { db.logs.unshift({ t:new Date().toISOString(), who:who || (me ? me.name : 'Sistem'), msg }); save(); };
 
 /* ---------- UI helpers ---------- */
 let me = null, current = null;
@@ -60,7 +51,7 @@ $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 
 const badge = l => isLate(l) ? `<span class="badge b-Lewat">Lewat</span>` : `<span class="badge b-${l.status}">${l.status}</span>`;
 const stat = (label, v, c) => `<div class="stat glass" style="--c:${c}"><span class="muted small">${label}</span><div class="v">${v}</div></div>`;
-const initials = n => n.replace(/^(Dr\.|Encik|Puan)\s*/,'').split(' ').slice(0,2).map(w => w[0]).join('');
+const initials = n => (n || '?').trim().replace(/^(Dr\.|Encik|Puan|Cik|Tuan)\s+/i,'').split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join('') || '?';
 
 function loanTable(loans, cols, actions) {
   if (!loans.length) return `<div class="empty">Tiada rekod.</div>`;
@@ -79,24 +70,72 @@ function loanTable(loans, cols, actions) {
 }
 const sortNew = a => [...a].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
 
-/* ---------- Login ---------- */
-function renderLogin() {
-  $('#userList').innerHTML = db.users.map(u => `
-    <button class="user-btn" data-id="${u.id}" id="login-${u.id}">
-      <span class="avatar">${initials(u.name)}</span>
-      <div><strong>${esc(u.name)}</strong><span class="muted small">${ROLES[u.role]} · ${esc(u.unit)}</span></div><span>→</span>
-    </button>`).join('');
-  $('#userList').querySelectorAll('button').forEach(b => b.onclick = () => login(b.dataset.id));
+/* ---------- Login & Register ---------- */
+function showAuthTab(mode) {
+  const isReg = mode === 'register';
+  $('#tabLogin').classList.toggle('active', !isReg);
+  $('#tabRegister').classList.toggle('active', isReg);
+  $('#loginForm').classList.toggle('hidden', isReg);
+  $('#registerForm').classList.toggle('hidden', !isReg);
+  $('#emptyUserNotice').classList.toggle('hidden', isReg || db.users.length > 0);
 }
+function renderLogin() {
+  $('#loginForm').reset();
+  $('#registerForm').reset();
+  showAuthTab(db.users.length ? 'login' : 'register');
+}
+$('#tabLogin').onclick = () => showAuthTab('login');
+$('#tabRegister').onclick = () => showAuthTab('register');
+
+$('#loginForm').onsubmit = e => {
+  e.preventDefault();
+  const username = $('#loginUsername').value.trim().toLowerCase();
+  const password = $('#loginPassword').value;
+  const found = db.users.find(u => (u.username || '').toLowerCase() === username && u.password === password);
+  if (!found) return toast('ID pengguna atau kata laluan tidak sah');
+  login(found.id);
+};
+
+$('#registerForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#regName').value.trim();
+  const username = $('#regUsername').value.trim();
+  const role = $('#regRole').value;
+  const unit = $('#regUnit').value.trim();
+  const password = $('#regPassword').value;
+  const confirmPw = $('#regConfirm').value;
+
+  if (!name || !username || !unit) return toast('Sila lengkapkan semua maklumat');
+  if (password.length < 4) return toast('Kata laluan mestilah sekurang-kurangnya 4 aksara');
+  if (password !== confirmPw) return toast('Pengesahan kata laluan tidak sepadan');
+  if (db.users.some(u => (u.username || '').toLowerCase() === username.toLowerCase())) {
+    return toast('ID pengguna / e-mel telah digunakan');
+  }
+
+  const newUser = {
+    id: uid('U'),
+    name,
+    username,
+    password,
+    role,
+    unit,
+    createdAt: new Date().toISOString(),
+  };
+  db.users.push(newUser);
+  log(`Mendaftar akaun baru (${ROLES[role]} · ${unit})`, name);
+  toast('Akaun berjaya didaftarkan ✔');
+  login(newUser.id);
+};
+
 function login(id) {
   me = db.users.find(u => u.id === id);
+  if (!me) return;
   sessionStorage.setItem('hb_me', id);
   $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
   $('#meName').textContent = me.name; $('#meRole').textContent = ROLES[me.role]; $('#meAvatar').textContent = initials(me.name);
   current = PAGES[me.role][0].id; render();
 }
 $('#logoutBtn').onclick = () => { me = null; sessionStorage.removeItem('hb_me'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); renderLogin(); };
-$('#resetDataBtn').onclick = () => { if (confirm('Set semula semua data kepada data demo?')) { db = seed(); save(); renderLogin(); toast('Data demo dijana semula'); } };
 $('#today').textContent = new Date().toLocaleDateString('ms-MY', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
 
 /* ---------- Pages per role ---------- */

@@ -12,7 +12,7 @@
 <body>
   <div class="bg-orbs"><span></span><span></span><span></span></div>
 
-  <!-- LOGIN -->
+  <!-- LOGIN / REGISTER -->
   <main id="loginView" class="login-wrap">
     <section class="login-card glass">
       <div class="brand">
@@ -22,9 +22,63 @@
           <p class="muted">Sistem Peminjaman Peralatan</p>
         </div>
       </div>
-      <p class="muted small">Pilih akaun untuk log masuk:</p>
-      <div id="userList" class="user-list"></div>
-      <button id="resetDataBtn" class="btn ghost small">↺ Set semula data demo</button>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="auth-tab active">Log Masuk</button>
+        <button type="button" id="tabRegister" class="auth-tab">Daftar Pengguna</button>
+      </div>
+
+      <div id="emptyUserNotice" class="alert warn hidden">
+        Tiada akaun berdaftar lagi. Sila daftar pengguna baru terlebih dahulu.
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <div>
+          <label for="loginUsername">ID Pengguna / E-mel</label>
+          <input id="loginUsername" type="text" required autocomplete="username" placeholder="Masukkan ID pengguna atau e-mel">
+        </div>
+        <div>
+          <label for="loginPassword">Kata Laluan</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Masukkan kata laluan">
+        </div>
+        <button type="submit" class="btn">Log Masuk</button>
+      </form>
+
+      <form id="registerForm" class="auth-form hidden">
+        <div>
+          <label for="regName">Nama Penuh</label>
+          <input id="regName" type="text" required placeholder="cth: Ahmad bin Ali">
+        </div>
+        <div>
+          <label for="regUsername">ID Pengguna / E-mel</label>
+          <input id="regUsername" type="text" required autocomplete="username" placeholder="cth: ahmad.ali">
+        </div>
+        <div class="form-grid">
+          <div>
+            <label for="regRole">Peranan</label>
+            <select id="regRole" required>
+              <option value="peminjam">Peminjam</option>
+              <option value="stor">Penjaga Stor</option>
+              <option value="pelulus">Pelulus</option>
+            </select>
+          </div>
+          <div>
+            <label for="regUnit">Wad / Unit</label>
+            <input id="regUnit" type="text" required placeholder="cth: Wad Perubatan">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label for="regPassword">Kata Laluan</label>
+            <input id="regPassword" type="password" required minlength="4" autocomplete="new-password" placeholder="Min. 4 aksara">
+          </div>
+          <div>
+            <label for="regConfirm">Sahkan Kata Laluan</label>
+            <input id="regConfirm" type="password" required minlength="4" autocomplete="new-password" placeholder="Ulang kata laluan">
+          </div>
+        </div>
+        <button type="submit" class="btn">Daftar Pengguna</button>
+      </form>
     </section>
   </main>
 
